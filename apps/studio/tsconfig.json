@@ -1,0 +1,39 @@
+{
+  "extends": "../../tsconfig.base.json",
+ "vueCompilerOptions": {
+    "target": 2.7
+  },
+  "compilerOptions": {
+    "rootDirs": [
+      "src", "tests"
+    ],
+    "target": "es2018",
+    "module": "esnext",
+    "outDir": "dist",
+    "baseUrl": ".",
+    "types": [
+      "vitest/globals",
+      "vite/client"
+    ],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@shared/*": ["./src/shared/*"],
+      "@tests/*": ["./tests/*"],
+      "@beekeeperstudio/ui-kit": ["../ui-kit/dist"],
+      "@beekeeperstudio/ui-kit/*": ["../ui-kit/dist/*"]
+    },
+    "lib": [
+      "esnext",
+      "dom",
+      "dom.iterable",
+      "scripthost"
+    ]
+  },
+
+  "exclude": [
+    "node_modules", "dist", "dist_electron"
+  ],
+  "sourceMapPathOverrides": {
+    "src/*": "${webRoot}/apps/studio/src/*"
+  }
+}

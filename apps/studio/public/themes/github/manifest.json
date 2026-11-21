@@ -1,0 +1,10 @@
+{
+  "id": "github",
+  "name": "GitHub",
+  "author": {
+    "name": "Beekeeper Studio",
+    "url": "https://github.com/beekeeper-studio/beekeeper-studio"
+  },
+  "description": "A theme based on GitHub's colors.",
+  "version": "1.0.0"
+}

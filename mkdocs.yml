@@ -1,0 +1,229 @@
+site_name: Jazzy Studio Documentation
+site_url: https://godolatunji.github.io/Jazzy-Studio/
+
+site_description: Jazzy Studio user documentation - how to install, configure, and use Jazzy Studio
+copyright: Jazzy Studio is free software licensed under the GPLv3.
+repo_url: https://github.com/godolatunji/Jazzy-Studio
+repo_name: godolatunji/Jazzy-Studio
+edit_uri: edit/master/docs
+
+# Fail the build on any warning (broken links, missing nav files, bad anchors...).
+# The deploy only publishes to GitHub Pages when `mkdocs build` succeeds, so a broken link
+# can never go live. `mkdocs serve` reports the same errors while you write.
+strict: true
+
+# Make every kind of broken internal link a warning so strict mode fails on it.
+validation:
+  nav:
+    omitted_files: info
+    not_found: warn
+    absolute_links: warn
+  links:
+    not_found: warn
+    anchors: warn
+    # Resolve `/path/to/file.md` and `/assets/...` links against docs/ and validate them
+    absolute_links: relative_to_docs
+    # Relative links without a file extension, e.g. `../support/open-source`
+    # instead of `../support/open-source.md`, are not rewritten by MkDocs and 404
+    unrecognized_links: warn
+
+# Validates full links under site_url (https://godolatunji.github.io/Jazzy-Studio/...),
+# which MkDocs itself treats
+# as external. See the docstring in the hook for details.
+hooks:
+  - bin/mkdocs_hooks/check_site_links.py
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/godolatunji/Jazzy-Studio
+      name: Jazzy Studio on GitHub
+  generator: false
+theme:
+  language: en
+  logo: assets/jazzy-studio-icon.svg
+  favicon: assets/favicon-96x96.png
+  name: material
+  # Nav `icon:` resolves via theme templates as `.icons/<name>.svg` (see Material partials).
+  custom_dir: docs/assets/custom
+  icon:
+    repo: fontawesome/brands/github
+  font:
+    text: Rubik
+  features:
+    # - navigation.instant - broken with i18n
+    # - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.tracking
+    # - navigation.sections
+    - navigation.footer
+    - navigation.top
+    - navigation.tabs
+    - search.suggest
+    - search.highlight
+    - content.action.edit
+    - content.action.view
+    - content.code.copy
+    - content.tooltips
+
+  palette:
+    scheme: slate
+    primary: custom
+    accent: custom
+
+extra_css:
+  - stylesheets/extra.css
+extra_javascript:
+  - javascript/extra.js
+plugins:
+  - search
+  - include-markdown
+  # i18n plugin for multi-language documentation
+  # Target languages (10 total):
+  #   - en: English (default)
+  #   - es: Spanish
+  #   - pt-BR: Portuguese (Brazil)
+  #   - de: German
+  #   - fr: French
+  #   - el: Greek
+  #   - ja: Japanese
+  #   - it: Italian
+  #   - ko: Korean
+  #   - id: Indonesian
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: es
+          name: Espanol
+          build: true
+          site_name: Documentacion de Jazzy Studio
+          site_description: Documentacion de usuario de Jazzy Studio - como instalar, configurar y usar Jazzy Studio
+          nav_translations:
+            Introduction: Introduccion
+            Installation: Instalacion
+            Connecting To A Database: Conectar a una Base de Datos
+            Connection Options: Opciones de Conexion
+            Features: Caracteristicas
+            Data Import: Importar Datos
+            Diagrams: Diagramas
+            Plugins: Plugins
+            Configuration: Configuracion
+            Support: Soporte
+            ClickHouse: ClickHouse
+            SQLite: SQLite
+            Trino: Trino
+#  - social:
+#      cards_layout_options:
+#        background_color: "#2c2c2c"
+#        color: "#ffffff"
+#        font_family: Rubik
+  - ini-includer:
+      base_path: ../apps/studio
+      config_file: default.config.ini
+markdown_extensions:
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight:
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - tables
+  - abbr
+  - attr_list
+  - md_in_html
+  - nl2br
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+      options:
+        custom_icons:
+          - docs/assets/custom/.icons
+
+nav:
+  - Introduction:
+    - index.md
+    - getting-started-guide.md
+  - Installation:
+    - installation/index.md
+    - installation/windows.md
+    - installation/windows-enterprise.md
+    - installation/macos-m1-intel.md
+    - installation/linux.md
+    - Migration:
+      - installation/popsql-migration.md
+
+  - Connecting To A Database:
+    - user_guide/connecting/supported-databases.md
+    - Connection Options: user_guide/connecting/connecting.md
+    - user_guide/connecting/amazon-rds.md
+    - ClickHouse: user_guide/connecting/clickhouse.md
+    - user_guide/connecting/cockroachdb.md
+    - user_guide/connecting/duckdb.md
+    - DynamoDB: user_guide/connecting/dynamodb.md
+    - user_guide/connecting/firebird.md
+    - user_guide/connecting/google-bigquery.md
+    - GreengageDB: user_guide/connecting/greengage.md
+    - user_guide/connecting/mongodb.md
+    - user_guide/connecting/oracle-database.md
+    - user_guide/connecting/redis.md
+    - SQL Server: user_guide/connecting/sql-server.md
+    - SQLite: user_guide/connecting/sqlite.md
+    - Trino: user_guide/connecting/trino.md
+    - user_guide/connecting/surrealdb.md
+    - user_guide/connecting/azure-entraid.md
+    - user_guide/connecting/snowflake.md
+
+  - Features:
+    - user_guide/sql_editor/editor.md
+    - user_guide/sql-query-formatter.md
+    - user_guide/sql_editor/manual-transaction-management.md
+    - user_guide/sql_editor/editing-data.md
+    - user_guide/sql-ai-shell.md
+    - user_guide/editing-data.md
+    - user_guide/modify-tables.md
+    - user_guide/sql_editor/saving_queries.md
+    - user_guide/json-sidebar.md
+    - user_guide/query-magics.md
+    - Data Import: user_guide/importing-data-csv-json-etc.md
+    - user_guide/data-export.md
+    - Diagrams: user_guide/entity-relationship-diagrams-erd.md
+    - user_guide/backup-restore.md
+    - user_guide/security.md
+    - Plugins: user_guide/plugins.md
+    - Themes: user_guide/themes.md
+    - Configuration: user_guide/configuration.md
+  - Plugins & Themes:
+    - Plugins:
+      - Introduction: plugin_development/index.md
+      - Creating your first plugin: plugin_development/creating-your-first-plugin.md
+      - Plugin Views: plugin_development/plugin-views.md
+      - Capabilities: plugin_development/capabilities.md
+      - Manifest Reference: plugin_development/manifest.md
+      - SDK:
+        - Overview: plugin_development/sdk.md
+        - SDK Reference: plugin_development/api-reference.md
+      - Publishing: plugin_development/publishing-plugins.md
+    - Themes:
+      - Introduction: theme_development/index.md
+      - Creating your first theme: theme_development/creating-your-first-theme.md
+      - Color System: theme_development/color-system.md
+      - Manifest Reference: theme_development/manifest.md
+      - Publishing: theme_development/publishing-themes.md
+    - plugin_development/troubleshooting.md
+  - Support:
+    - support/contact-support.md
+    - support/open-source.md
+    - support/troubleshooting.md
+    - support/data-location.md
+    - support/deprecated-configs.md

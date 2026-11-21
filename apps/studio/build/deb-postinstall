@@ -1,0 +1,9 @@
+#! /bin/bash
+# Runs after the .deb package installs. Adds a jazzy-studio command to PATH.
+# Jazzy Studio doesn't run an apt repository; updates come from GitHub releases.
+
+if [ ! -e /usr/bin/jazzy-studio ]; then
+  ln -s "/opt/Jazzy Studio/jazzy-studio" /usr/bin/jazzy-studio
+fi
+
+exit 0

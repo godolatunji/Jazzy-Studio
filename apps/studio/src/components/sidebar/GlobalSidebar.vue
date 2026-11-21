@@ -1,0 +1,38 @@
+<template>
+  <div class="global-items">
+    <a
+      href=""
+      @click.prevent="$emit('select', 'tables')"
+      class="nav-item selectable"
+      :class="{ active: activeItem === 'tables'}"
+      title="Database"
+    >
+      <span class="bk-database" />
+    </a>
+    <a
+      href=""
+      @click.prevent="$emit('select', 'queries')"
+      class="nav-item selectable"
+      :class="{ active: activeItem === 'queries'}"
+      title="Saved Queries"
+    >
+      <span class="material-icons">code</span>
+    </a>
+    <a
+      href=""
+      @click.prevent="$emit('select', 'history')"
+      class="nav-item selectable"
+      :class="{ active: activeItem === 'history'}"
+      title="Run History"
+    >
+      <span class="material-icons">history</span>
+    </a>
+    <span class="expand" />
+  </div>
+</template>
+
+<script>
+  export default {
+    props: ['activeItem'],
+  }
+</script>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Jazzy Studio</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3A1C9C"/>
+      <stop offset="0.55" stop-color="#8A2BB8"/>
+      <stop offset="1" stop-color="#FF6B6B"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF8EC"/>
+      <stop offset="1" stop-color="#FFE3B3"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+  <!-- Flag -->
+  <path d="M286 104 C 338 138, 396 166, 388 254 C 385 288, 366 312, 346 326 C 362 292, 366 246, 330 214 C 314 200, 298 192, 286 190 Z" fill="url(#ink)"/>
+  <!-- Stem -->
+  <rect x="262" y="96" width="26" height="250" rx="6" fill="url(#ink)"/>
+  <!-- Note head: a database cylinder -->
+  <path d="M110 318 v76 a89 28 0 0 0 178 0 v-76 Z" fill="url(#ink)"/>
+  <ellipse cx="199" cy="318" rx="89" ry="28" fill="#FFFDF8"/>
+  <path d="M110 356 a89 28 0 0 0 178 0" fill="none" stroke="#8A2BB8" stroke-opacity="0.45" stroke-width="7"/>
+  <ellipse cx="199" cy="318" rx="89" ry="28" fill="none" stroke="#8A2BB8" stroke-opacity="0.35" stroke-width="5"/>
+</svg>

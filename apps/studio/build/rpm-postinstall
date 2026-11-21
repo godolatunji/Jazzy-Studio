@@ -1,0 +1,9 @@
+#! /bin/bash
+# Runs after the .rpm package installs. Adds a jazzy-studio command to PATH.
+# Jazzy Studio doesn't run a yum/dnf repository; updates come from GitHub releases.
+
+if [ ! -e /usr/bin/jazzy-studio ]; then
+  ln -s "/opt/Jazzy Studio/jazzy-studio" /usr/bin/jazzy-studio
+fi
+
+exit 0

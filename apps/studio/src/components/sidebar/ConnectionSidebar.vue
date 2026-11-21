@@ -1,0 +1,921 @@
+<template>
+  <div
+    class="sidebar-wrap row"
+    v-hotkey="bulkSelectionKeymap"
+  >
+    <!-- QUICK CONNECT -->
+    <div class="tab-content flex-col expand">
+      <div class="btn-wrap quick-connect">
+        <a
+          href=""
+          class="btn btn-flat btn-block new-connection-btn"
+          data-testid="new-connection"
+          @click.prevent="$emit('create')"
+        >
+          <i class="material-icons">add</i>
+          <span>New Connection</span>
+        </a>
+      </div>
+      <!-- Filter -->
+      <div class="fixed">
+        <div class="filter">
+          <div class="filter-wrap">
+            <input
+              class="filter-input"
+              type="text"
+              placeholder="Filter"
+              v-model="connFilter"
+            >
+            <x-buttons class="filter-actions">
+              <x-button
+                @click="clearFilter"
+                v-if="connFilter"
+              >
+                <i class="clear material-icons">cancel</i>
+              </x-button>
+            </x-buttons>
+          </div>
+        </div>
+      </div>
+
+      <div class="connection-wrap expand flex-col">
+        <!-- Pinned Connections -->
+        <!-- TODO (day): should probably make a class for pinned connections-->
+        <div
+          class="list saved-connection-list expand"
+          ref="pinnedConnectionList"
+          v-show="!noPins && !connFilter"
+        >
+          <div class="list-group">
+            <div class="list-heading">
+              <div class="flex">
+                <div class="sub row flex-middle noselect">
+                  Pinned <span class="badge">{{ (pinnedConnections || []).length }}</span>
+                </div>
+              </div>
+              <span class="expand" />
+              <div class="actions">
+                <a @click.prevent="refresh"><i class="material-icons">refresh</i></a>
+              </div>
+            </div>
+            <error-alert
+              :error="error"
+              v-if="error && !errorList.includes(error)"
+              title="Problem loading connections"
+              @close="error = null"
+              :closable="true"
+            />
+            <sidebar-loading v-if="initializing" />
+            <nav
+              v-else
+              class="list-body"
+            >
+              <connection-list-item
+                v-for="c in pinnedConnections"
+                :key="c.id"
+                :config="c"
+                :selected-config="selectedConfig"
+                :show-duplicate="true"
+                :pinned="true"
+                :privacy-mode="privacyMode"
+                @edit="edit"
+                @remove="remove"
+                @duplicate="duplicate"
+                @doubleClick="connect"
+              />
+            </nav>
+          </div>
+        </div>
+
+        <hr v-show="!noPins"> <!-- fake gutter for split.js -->
+
+        <!-- Saved Connections -->
+        <div
+          class="list saved-connection-list expand"
+          ref="savedConnectionList"
+        >
+          <div class="list-group">
+            <div class="list-heading row">
+              <div class="sub row flex-middle expand">
+                <div class="expand noselect">
+                  Saved <span class="badge">{{ (filteredConnections || []).length }}</span>
+                </div>
+                <div class="actions">
+                  <a
+                    @click.prevent="createFolder"
+                    title="New Folder"
+                  >
+                    <i class="material-icons-outlined">create_new_folder</i>
+                  </a>
+                  <x-button
+                    title="Import Connections"
+                  >
+                    <i class="material-icons">save_alt</i>
+                    <x-menu style="--align: end;">
+                      <x-menuitem @click.prevent="importFromComputer">
+                        <x-label>Import .json files into Saved Connections</x-label>
+                      </x-menuitem>
+                    </x-menu>
+                  </x-button>
+                  <a @click.prevent="refresh">
+                    <i class="material-icons">refresh</i>
+                  </a>
+                  <sidebar-sort-buttons
+                    v-model="sort"
+                    :sort-options="sortables"
+                  />
+                </div>
+              </div>
+            </div>
+            <error-alert
+              :error="error"
+              v-if="error && !errorList.includes(error)"
+              title="Problem loading connections"
+              @close="error = null"
+              :closable="true"
+            />
+            <sidebar-loading v-if="initializing" />
+            <nav
+              v-else
+              class="list-body"
+            >
+              <template v-if="searching">
+                <div
+                  class="empty-state"
+                  v-if="!typing && !fetchingResults && filteredConnections.length === 0"
+                >
+                  No connections match "{{ connFilter }}"
+                </div>
+                <connection-list-item
+                  v-for="c in filteredConnections"
+                  :key="c.id"
+                  :config="c"
+                  :selected-config="selectedConfig"
+                  :show-duplicate="true"
+                  :pinned="pinnedConnections.includes(c)"
+                  :is-recent-list="false"
+                  :privacy-mode="privacyMode"
+                  :selected="selectedIds.includes(itemNodeId(c))"
+                  :bulk-selection-active="bulkSelectionActive"
+                  :selected-count="selectedIds.length"
+                  @edit="edit"
+                  @remove="remove"
+                  @select="select"
+                  @add-to-selection="addToSelection"
+                  @remove-selected="removeCheckedConnections"
+                  @duplicate="duplicate"
+                  @doubleClick="connect"
+                />
+                <content-placeholder
+                  v-if="fetchingResults || typing"
+                  :animated="true"
+                  :rounded="false"
+                  class="list-item"
+                >
+                  <content-placeholder-text
+                    :lines="2"
+                    class="list-item-btn"
+                  />
+                </content-placeholder>
+              </template>
+              <tree
+                v-show="!searching"
+                :folders="extendedFolderNodes"
+                :items="sortedItemNodes"
+                :expanded-ids="expandedNodeIds"
+                :filter="connFilter"
+                @update:expandedIds="setExpandedIds"
+                @bks-tree-node-move="handleTreeNodeMove"
+              >
+                <template #empty>
+                  <div class="empty">
+                    <div class="empty-title">
+                      No Saved Connections
+                    </div>
+                  </div>
+                </template>
+                <template #folder="{ props }">
+                  <tree-folder
+                    v-bind="props"
+                    v-if="props.node.ref === draft"
+                    tag="div"
+                  >
+                    <template #name>
+                      <editable-text
+                        rename
+                        :initial-value="props.node.name"
+                        @submit="commitDraft"
+                        @cancel="stopDrafting"
+                      />
+                    </template>
+                  </tree-folder>
+                  <tree-folder
+                    v-bind="props"
+                    v-else
+                    :class="{ 'just-created': justCreatedFolderId === props.node.ref.id }"
+                    :tag="renamingFolderId === props.node.ref.id ? 'div': undefined"
+                    @contextmenu.native="showFolderContextMenu($event, props.node.ref)"
+                  >
+                    <template
+                      #name
+                      v-if="renamingFolderId === props.node.ref.id"
+                    >
+                      <editable-text
+                        rename
+                        :initial-value="props.node.ref.name"
+                        @submit="submitFolderRename(props.node.ref, $event)"
+                        @cancel="renamingFolderId = null"
+                      />
+                    </template>
+                  </tree-folder>
+                </template>
+                <template #folder-header="{ node, depth }">
+                  <error-alert
+                    v-if="errors[node.ref.id]"
+                    :error="errors[node.ref.id]"
+                    title="Problem loading folder"
+                    class="tree-error"
+                    :style="{ '--depth': depth }"
+                    @close="setFolderError(node.ref.id, null)"
+                  />
+                </template>
+                <template #folder-footer="{ node, depth }">
+                  <content-placeholder
+                    v-if="loadingFolderIds.includes(node.ref.id)"
+                    :animated="true"
+                    :rounded="false"
+                    class="tree-loading"
+                    :style="{ '--depth': depth }"
+                  >
+                    <content-placeholder-text :lines="1" />
+                  </content-placeholder>
+                </template>
+                <template #item="{ node }">
+                  <connection-list-item
+                    :config="node.ref"
+                    :selected-config="selectedConfig"
+                    :show-duplicate="true"
+                    :pinned="pinnedConnectionIds.includes(node.ref.id)"
+                    :is-recent-list="false"
+                    :privacy-mode="privacyMode"
+                    :selected="selectedIds.includes(node.id)"
+                    :bulk-selection-active="bulkSelectionActive"
+                    :selected-count="selectedIds.length"
+                    @edit="edit"
+                    @remove="remove"
+                    @select="select"
+                    @add-to-selection="addToSelection"
+                    @remove-selected="removeCheckedConnections"
+                    :class="{ 'drag-pending': (pendingSaveIds || []).includes(node.ref.id) }"
+                    @duplicate="duplicate"
+                    @doubleClick="connect"
+                  />
+                </template>
+              </tree>
+            </nav>
+          </div>
+        </div>
+
+        <hr> <!-- Fake gutter for split.js -->
+
+        <!-- Recent Connections -->
+        <div
+          class="list recent-connection-list expand"
+          ref="recentConnectionList"
+          v-show="!connFilter && !bulkSelectionActive"
+        >
+          <div class="list-group">
+            <div class="list-heading">
+              <div class="sub row flex-middle noselect">
+                Recent <span class="badge">{{ usedConfigs.length }}</span>
+              </div>
+            </div>
+            <nav class="list-body">
+              <connection-list-item
+                v-for="c in usedConfigs"
+                :key="c.id"
+                :config="c"
+                :selected-config="selectedConfig"
+                :is-recent-list="true"
+                :show-duplicate="false"
+                :privacy-mode="privacyMode"
+                @edit="edit"
+                @remove="removeUsedConfig"
+                @doubleClick="connect"
+              />
+            </nav>
+          </div>
+        </div>
+      </div>
+      <div
+        class="toolbar btn-group row flex-right"
+        v-show="bulkSelectionActive"
+      >
+        <a
+          class="btn btn-flat"
+          @click="discardCheckedConnections"
+        >Cancel</a>
+        <a
+          class="btn btn-primary btn-danger"
+          :title="removeTitle"
+          @click="removeCheckedConnections"
+        >Remove</a>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import { AppEvent } from '@/common/AppEvent'
+import { buildFolderNodes, parseReorderTarget } from "@/common/utils/folderTree"
+import EditableText from '@/components/common/EditableText.vue'
+import ErrorAlert from '@/components/common/ErrorAlert.vue'
+import SidebarLoading from '@/components/common/SidebarLoading.vue'
+import ContentPlaceholder from '@/components/common/loading/ContentPlaceholder.vue'
+import ContentPlaceholderText from '@/components/common/loading/ContentPlaceholderText.vue'
+import { collectVisibleItemIds, rangeSelectVisibleIds, toggleSelectedId } from "@beekeeperstudio/ui-kit/tree/helpers"
+import { Tree, TreeFolder } from "@beekeeperstudio/ui-kit/vue/tree"
+import rawLog from '@bksLogger'
+import _ from 'lodash'
+import Noty from 'noty'
+import Split from 'split.js'
+import { mapActions, mapGetters, mapMutations, mapState } from 'vuex'
+import SidebarSortButtons from '../common/SidebarSortButtons.vue'
+import ConnectionListItem from './connection/ConnectionListItem.vue'
+
+const log = rawLog.scope('connection-sidebar');
+
+export default {
+  components: {
+    ConnectionListItem,
+    SidebarLoading,
+    ContentPlaceholder,
+    ContentPlaceholderText,
+    ErrorAlert,
+    Tree,
+    TreeFolder,
+    EditableText,
+    SidebarSortButtons,
+  },
+  props: ['selectedConfig'],
+  data: () => ({
+    split: null,
+    selectedIds: [],
+    selectionAnchorId: null,
+    sortables: {
+      labelColor: "Color",
+      id: "Created",
+      name: "Name",
+      connectionType: "Type",
+    },
+    sort: { field: 'name', order: 'asc' },
+    sortInitialized: false,
+    sizes: [33, 33, 33],
+    renamingFolderId: null,
+    justCreatedFolderId: null,
+    justCreatedTimeout: null,
+    loadingFolderIds: [],
+    errors: {},
+    drafting: false,
+    draftParentId: null,
+    connFilter: "",
+  }),
+  watch: {
+    async sort(newSort) {
+      await this.$settings.set('connectionsSortOrder', newSort.order)
+      await this.$settings.set('connectionsSortBy', newSort.field)
+      if (!this.sortInitialized) return
+      await this.reorderBySort(newSort)
+    },
+    connFilter(value) {
+      this.setConnectionFilter(value);
+    },
+  },
+  computed: {
+    ...mapState('data/connections/nodes', { itemNodes: 'items' }),
+    ...mapState('data/connectionFolders/nodes', { folderNodes: 'items' }),
+    ...mapState('data/connections', {
+      connectionsError: 'error',
+      connectionFilter: 'filter',
+      pendingSaveIds: 'pendingSaveIds',
+      fetchingResults: 'searching',
+    }),
+    ...mapState('data/connectionFolders', {
+      folders: 'items',
+      foldersLoading: 'loading',
+      foldersError: 'error',
+    }),
+    ...mapState('sidebar/connections', {
+      expandedFolderIds: 'expandedIds',
+    }),
+    ...mapGetters({
+      usedConfigs: 'data/usedconnections/orderedUsedConfigs',
+      settings: 'settings/settings',
+      pinnedConnections: 'pinnedConnections/pinnedConnections',
+      filteredConnections: 'data/connections/filteredConnections',
+      privacyMode: 'settings/privacyMode'
+    }),
+    typing() {
+      return this.connFilter !== this.connectionFilter;
+    },
+    draft() {
+      return { id: null, parentId: this.draftParentId, name: 'Untitled folder' };
+    },
+    extendedFolderNodes() {
+      if (this.drafting) {
+        return buildFolderNodes([this.draft, ...this.folders]);
+      }
+      return this.folderNodes;
+    },
+    expandedNodeIds() {
+      return this.expandedFolderIds.map((id) => `folder-${id}`);
+    },
+    pinnedConnectionIds() {
+      return this.pinnedConnections.map((pinned) => pinned.id);
+    },
+    searching() {
+      return !!this.connFilter;
+    },
+    bulkSelectionActive() {
+      return this.selectedIds.length > 0
+    },
+    bulkSelectionKeymap() {
+      if (!this.bulkSelectionActive) return {}
+      return { esc: this.discardCheckedConnections }
+    },
+    visibleItemIds() {
+      if (this.searching) {
+        return this.filteredConnections.map((connection) =>
+          this.itemNodeId(connection)
+        )
+      }
+      return collectVisibleItemIds(
+        this.extendedFolderNodes,
+        this.sortedItemNodes,
+        this.expandedNodeIds
+      )
+    },
+    removeTitle() {
+      return `Remove ${this.selectedIds.length} saved connections`;
+    },
+    selectedItems() {
+      const byId = new Map(this.itemNodes.map((node) => [node.id, node.ref]))
+      return this.selectedIds
+        .map((id) => byId.get(id))
+        .filter((item) => item != null)
+    },
+    initializing() {
+      return this.folders.length === 0 && this.foldersLoading;
+    },
+    noPins() {
+      return !this.pinnedConnections?.length;
+    },
+    error: {
+      get() {
+        return this.connectionsError || this.foldersError || null
+      },
+      set(value) {
+        if (!value) {
+          this.$store.dispatch('data/connections/clearError');
+          this.$store.dispatch('data/connectionFolders/clearError')
+        } else {
+          log.warn("Unable to set an actual error, sorry")
+        }
+      }
+    },
+    sortedItemNodes() {
+      // Rendered order always comes from `position`. The sort buttons are a
+      // one-shot action: `reorderBySort` rewrites `position` for every
+      // connection and offers an undo. Deriving the rendered order from
+      // `sort.field` here instead would permanently outrank `position`, so a
+      // drag would save but never show.
+      return _.sortBy(this.itemNodes, (n) => n.ref.position ?? 0)
+    },
+    errorList() {
+      return Object.values(this.errors);
+    },
+  },
+  async mounted() {
+    this.buildSplit()
+    const [field, order] = await Promise.all([
+      this.$settings.get('connectionsSortBy', 'name'),
+      this.$settings.get('connectionsSortOrder', 'asc')
+    ]);
+    this.sort.field = field
+    this.sort.order = order
+    this.$nextTick(() => { this.sortInitialized = true })
+  },
+  beforeDestroy() {
+    clearTimeout(this.justCreatedTimeout)
+  },
+  methods: {
+    ...mapActions({
+      saveFolder: 'data/connectionFolders/save',
+      reorderConnection: 'data/connections/reorder',
+      loadConnections: 'data/connections/loadByParentIds',
+      loadConnectionFolders: 'data/connectionFolders/loadByParentIds',
+      unloadConnections: 'data/connections/unloadByParentIds',
+      unloadConnectionFolders: 'data/connectionFolders/unloadByParentIds',
+      setConnectionFilter: 'data/connections/setConnectionFilter',
+    }),
+    ...mapMutations({
+      setExpandedFolderIds: 'sidebar/connections/expandedIds',
+    }),
+    setExpandedIds(expandedNodeIds) {
+      const folderIds = this.folderNodes
+        .filter((node) => expandedNodeIds.includes(node.id))
+        .map((node) => node.ref.id)
+      const expandingIds = _.difference(folderIds, this.expandedFolderIds)
+      const collapsingIds = _.difference(this.expandedFolderIds, folderIds)
+      this.setExpandedFolderIds(folderIds)
+      this.loadFolders(expandingIds)
+      this.unloadFolders(collapsingIds)
+    },
+    async loadFolders(ids) {
+      try {
+        this.loadingFolderIds = [...this.loadingFolderIds, ...ids]
+        const results = await Promise.all([
+          this.loadConnections(ids),
+          this.loadConnectionFolders(ids),
+        ]);
+        const error = results.map((result) => result.error).find(Boolean)
+        if (error) {
+          this.setFolderErrors(ids, error);
+        } else {
+          this.setFolderErrors(ids, null);
+        }
+      } finally {
+        this.loadingFolderIds = _.difference(this.loadingFolderIds, ids)
+      }
+    },
+    unloadFolders(ids) {
+      this.unloadConnections(ids);
+      this.unloadConnectionFolders(ids);
+      this.setFolderErrors(ids, null);
+    },
+    setFolderErrors(ids, error) {
+      for (const id of ids) {
+        this.setFolderError(id, error);
+      }
+    },
+    setFolderError(id, error) {
+      this.$set(this.errors, id, error);
+    },
+    setSelectedIds(selectedIds) {
+      this.selectedIds = selectedIds
+    },
+    addToSelection(config) {
+      const id = this.itemNodeId(config)
+      if (!this.selectedIds.includes(id)) {
+        this.setSelectedIds([...this.selectedIds, id])
+      }
+    },
+    itemNodeId(config) {
+      return `item-${config.id}`
+    },
+    select(config, event) {
+      const nodeId = this.itemNodeId(config)
+      if (event?.shiftKey) {
+        const visibleIds = this.visibleItemIds
+        const anchorId = this.selectionAnchorId ?? visibleIds[0]
+        if (anchorId != null) {
+          this.setSelectedIds(
+            rangeSelectVisibleIds(
+              this.selectedIds,
+              anchorId,
+              nodeId,
+              visibleIds
+            )
+          )
+          this.selectionAnchorId = nodeId
+          return
+        }
+      }
+      // Checkbox clicks and cmd/ctrl-clicks toggle bulk selection. A plain
+      // row click only updates the range-select anchor (and still opens the
+      // connection via the list item).
+      if (event?.metaKey || event?.ctrlKey || event?.target?.type === 'checkbox') {
+        let base = this.selectedIds
+        if (
+          base.length === 0 &&
+          this.selectionAnchorId &&
+          this.selectionAnchorId !== nodeId
+        ) {
+          // Plain-click set an anchor without entering bulk mode; include it
+          // when the next cmd/ctrl-click starts multi-select.
+          base = [this.selectionAnchorId]
+        }
+        this.setSelectedIds(toggleSelectedId(base, nodeId))
+        this.selectionAnchorId = nodeId
+        return
+      }
+      this.selectionAnchorId = nodeId
+      if (this.selectedIds.length > 0) {
+        this.setSelectedIds([nodeId])
+      }
+    },
+    async removeCheckedConnections() {
+      const items = this.selectedItems
+      const count = items.length
+      if (count === 0) return
+      const message = count === 1
+        ? `Delete "${items[0].name || 'connection'}"?`
+        : `Delete ${count} saved connections?`
+      if (!await this.$confirm(message, undefined, { variant: 'danger' })) {
+        return
+      }
+      for (const config of items) {
+        await this.$store.dispatch('data/connections/remove', config)
+      }
+      this.selectedIds = []
+    },
+    discardCheckedConnections() {
+      this.selectedIds = []
+      this.selectionAnchorId = null
+    },
+    clearFilter() {
+      this.connFilter = null;
+    },
+    buildSplit() {
+      if (this.split) this.split.destroy()
+      const components = [
+        this.$refs.pinnedConnectionList,
+        this.$refs.savedConnectionList,
+        this.$refs.recentConnectionList
+      ];
+      this.split = Split(components, {
+        elementStyle: (dim, size) => ({
+          'flex-basis': `calc(${size}%)`
+        }),
+        direction: 'vertical',
+        sizes: this.sizes
+      })
+    },
+    importFromComputer() {
+      this.$root.$emit(AppEvent.promptConnectionFilesImport)
+    },
+    async refresh() {
+      await this.$store.dispatch('refreshConnections')
+    },
+    edit(config) {
+      this.$emit('edit', config)
+    },
+    connect(config) {
+      this.$emit('connect', config)
+    },
+    remove(config) {
+      this.$emit('remove', config)
+    },
+    duplicate(config) {
+      this.$emit('duplicate', config)
+    },
+    removeUsedConfig(config) {
+      this.$store.dispatch('data/usedconnections/remove', config)
+    },
+    getLabelClass(color) {
+      return `label-${color}`
+    },
+    createFolder() {
+      this.startDrafting(null);
+    },
+    startDrafting(parentId) {
+      this.draftParentId = parentId
+      this.drafting = true
+    },
+    stopDrafting() {
+      this.drafting = false
+    },
+    markJustCreated(folderId) {
+      clearTimeout(this.justCreatedTimeout)
+      this.justCreatedFolderId = folderId
+      this.justCreatedTimeout = setTimeout(() => {
+        this.justCreatedFolderId = null
+      }, 2000)
+    },
+    expandFolder(folderId) {
+      if (this.expandedFolderIds.includes(folderId)) {
+        return
+      }
+      this.setExpandedIds([...this.expandedNodeIds, `folder-${folderId}`])
+    },
+    /** @param folder {import("@/common/interfaces/ISavedQuery").default} */
+    showFolderContextMenu(event, folder) {
+      if (event.target.tagName === 'INPUT') {
+        return;
+      }
+      event.stopPropagation();
+      event.preventDefault();
+
+      const options = [{
+        name: 'New Folder',
+        handler: ({ item }) => {
+          this.startDrafting(item.id);
+          this.expandFolder(item.id);
+        },
+      }, {
+        name: 'New Connection',
+        handler: ({ item }) => {
+          this.$emit('create', { connectionFolderId: item.id });
+          this.expandFolder(item.id);
+        },
+      }];
+      options.push(
+        { type: "divider" },
+        {
+          name: 'Rename',
+          handler: ({ item }) => this.renameFolder(item),
+        },
+        {
+          name: 'Move',
+          handler: ({ item }) => this.trigger(AppEvent.openMoveFolderModal, { type: 'connectionFolder', value: item }),
+        },
+        {
+          name: 'Delete',
+          handler: ({ item }) => this.deleteFolder(item),
+        },
+      );
+      this.$bks.openMenu({ event, item: folder, options })
+    },
+    /** @param event {import("@beekeeperstudio/ui-kit").TreeNodeMoveEvent} */
+    async handleTreeNodeMove(event) {
+      /** @type {import("@/common/utils/folderTree").ExtendedNode} */
+      const source = event.source;
+      /** @type {import("@/common/utils/folderTree").ExtendedNode} */
+      const target = event.target;
+      let error = null;
+      try {
+        if (source.type === 'folder') {
+          // Dropped beside a node, the folder joins whatever holds that node.
+          let parentId
+          if (target.type === 'folder') {
+            parentId = event.position === 'inside'
+              ? target.ref.id
+              : target.ref.parentId
+          } else {
+            parentId = target.ref[target.parentIdKey] ?? null
+          }
+          await this.saveFolder({ ...source.ref, parentId });
+        } else if (source.type === 'item') {
+          const { parentId, position } = parseReorderTarget(event);
+          await this.reorderConnection({
+            item: source.ref,
+            connectionFolderId: parentId,
+            position,
+          });
+        }
+      } catch (ex) {
+        error = ex;
+      }
+
+      if (error) {
+        this.$noty.error(`Move error: ${error.userMessage ?? error.message}`);
+      }
+    },
+    renameFolder(folder) {
+      this.renamingFolderId = folder.id
+    },
+    async submitFolderRename(folder, name) {
+      if (!name || name === folder.name) {
+        this.renamingFolderId = null
+        return
+      }
+      try {
+        await this.$store.dispatch('data/connectionFolders/save', { ...folder, name })
+      } catch (ex) {
+        this.$noty.error(`Rename error: ${ex.userMessage ?? ex.message}`)
+      } finally {
+        this.renamingFolderId = null
+      }
+    },
+    async deleteFolder(folder) {
+      if (await this.$confirm(`Delete folder "${folder.name}"?`, undefined, { variant: "danger" })) {
+        try {
+          await this.$store.dispatch('data/connectionFolders/remove', folder)
+        } catch (e) {
+          this.$noty.error(e.message)
+        }
+      }
+    },
+    applySortOrder(connections, sort) {
+      let result
+      if (sort.field === 'labelColor') {
+        const mappings = { default: -1, red: 0, orange: 1, yellow: 2, green: 3, blue: 4, purple: 5, pink: 6 }
+        result = _.orderBy(connections, (c) => mappings[c.labelColor] ?? -1)
+      } else {
+        result = _.orderBy(connections, sort.field)
+      }
+      return sort.order === 'desc' ? result.reverse() : result
+    },
+    async reorderBySort(sort) {
+      // Snapshot current state for undo
+      const snapshot = this.filteredConnections.map((c) => ({ ...c }))
+
+      // Sort all connections by the chosen field
+      const sorted = this.applySortOrder(this.filteredConnections, sort)
+
+      // Assign sequential 1-based positions within each folder/lonely group
+      const groups = {}
+      for (const c of sorted) {
+        const key = c.connectionFolderId ?? '__lonely__'
+        if (!groups[key]) groups[key] = []
+        groups[key].push(c)
+      }
+      const updates = []
+      for (const group of Object.values(groups)) {
+        group.forEach((item, idx) => {
+          updates.push({ ...item, position: idx + 1 })
+        })
+      }
+
+      try {
+        await this.$store.dispatch('data/connections/saveMany', updates)
+        const n = new Noty({
+          text: `Connections reordered by ${this.sortables[sort.field]}`,
+          type: 'info',
+          timeout: 8000,
+          layout: 'bottomRight',
+          theme: 'mint',
+          closeWith: ['button'],
+          buttons: [
+            Noty.button('Undo', 'btn btn-sm', () => {
+              this.$store.dispatch('data/connections/saveMany', snapshot)
+              n.close()
+            })
+          ]
+        })
+        n.show()
+      } catch (ex) {
+        this.$noty.error(`Reorder error: ${ex.message}`)
+      }
+    },
+    async commitDraft(name = "") {
+      if (!name.trim()) {
+        this.stopDrafting()
+        return
+      }
+      try {
+        const id = await this.$store.dispatch('data/connectionFolders/save', {
+          id: null,
+          parentId: this.draft.parentId ?? null,
+          name,
+        })
+        this.markJustCreated(id)
+      } catch (ex) {
+        this.$noty.error(`Create folder error: ${ex.userMessage ?? ex.message}`)
+      } finally {
+        this.stopDrafting()
+      }
+    },
+  }
+}
+</script>
+
+<style lang="scss" scoped>
+.drag-pending {
+  opacity: 0.5;
+}
+.tree-loading {
+  margin-top: 0.45rem;
+  margin-bottom: -0.7rem;
+  padding-left: calc(var(--depth) * 1rem + 0.55rem);
+}
+::v-deep .alert.error-alert.tree-error {
+  margin-left: calc(var(--depth) * 1rem + 0.55rem);
+  margin-right: 0.55rem;
+}
+::v-deep .BksTree-folder {
+  .name:has(.editable-text) {
+    overflow: visible;
+  }
+
+  .editable-text  {
+    width: 100%;
+
+    input {
+      top: 60%;
+    }
+  }
+}
+.just-created {
+  animation: just-created-fade 2s ease-out;
+}
+
+@keyframes just-created-fade {
+  from {
+    background: var(--primary-a8);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+.empty-state {
+  padding-top: 0.25rem;
+  padding-left: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.toolbar {
+  padding-inline: 0.75rem;
+}
+</style>

@@ -1,0 +1,10 @@
+{
+  "id": "solarized",
+  "name": "Solarized",
+  "author": {
+    "name": "Beekeeper Studio",
+    "url": "https://github.com/beekeeper-studio/beekeeper-studio"
+  },
+  "description": "A theme based on the Solarized palette.",
+  "version": "1.0.0"
+}

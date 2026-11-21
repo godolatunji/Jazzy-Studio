@@ -1,0 +1,37 @@
+{
+  "name": "jazzy-studio-root",
+  "version": "1.0.0",
+  "repository": "github:godolatunji/Jazzy-Studio",
+  "author": "Jazzy Studio <godolatunji@gmail.com>",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "scripts": {
+    "bks:build": "pnpm -F jazzy-studio electron:build",
+    "bks:dev": "pnpm -F jazzy-studio electron:serve",
+    "bks:config:build": "pnpm -F jazzy-studio config:build",
+    "lib:dev": "pnpm -F @beekeeperstudio/ui-kit lib:dev",
+    "lib:build": "pnpm -F @beekeeperstudio/ui-kit build",
+    "electron:build": "pnpm bks:build",
+    "electron:serve": "pnpm bks:dev",
+    "test:e2e": "pnpm -F jazzy-studio test:e2e",
+    "test:e2e:ci": "pnpm -F jazzy-studio test:e2e:ci",
+    "test:integration": "pnpm -F jazzy-studio test:integration",
+    "test:integration:setup": "pnpm -F jazzy-studio test:integration:setup",
+    "test:unit": "pnpm -F jazzy-studio test:unit && pnpm -F ui-kit test",
+    "vitest:unit": "pnpm -F jazzy-studio vitest:unit",
+    "vitest:integration": "pnpm -F jazzy-studio vitest:integration",
+    "vitest:ci": "pnpm -F jazzy-studio vitest:ci",
+    "test:ci": "pnpm -F jazzy-studio test:ci",
+    "test:codemirror": "pnpm -F jazzy-studio test:codemirror",
+    "all:lint": "pnpm -F jazzy-studio lint",
+    "postinstall": "husky install",
+    "prepack": "pinst --disable",
+    "postpack": "pinst --enable"
+  },
+  "devDependencies": {
+    "husky": "8.0.3",
+    "pinst": "^3.0.0",
+    "jazzy-studio": "workspace:*"
+  },
+  "packageManager": "pnpm@12.18.0"
+}
